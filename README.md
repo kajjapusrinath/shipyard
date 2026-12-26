@@ -4,6 +4,11 @@ Shipyard is a policy-gated multi-agent DevOps system for GitHub built with **Lan
 
 > **The LLM proposes, deterministic code decides.** No LLM holds a tool that writes to GitHub.
 
+### Submission Links
+- **Shipyard Code Repo:** https://github.com/kajjapusrinath/shipyard
+- **Target Repo (Live Checklist PR Evidence):** https://github.com/kajjapusrinath/fintech-payouts-service
+- **Full Coverage Table:** [`docs/coverage_results.md`](docs/coverage_results.md)
+
 ---
 
 ## Architecture
