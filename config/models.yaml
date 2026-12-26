@@ -10,12 +10,18 @@
 roles:
   supervisor:
     model: gemini/gemini-2.5-flash
+    fallback_models:
+      - gemini/gemini-2.5-flash-lite
+      - gemini/gemini-2.0-flash
     temperature: 0.0
     max_tokens: 1024
     timeout_seconds: 60
 
   ci_triage:
     model: gemini/gemini-2.5-flash
+    fallback_models:
+      - gemini/gemini-2.5-flash-lite
+      - gemini/gemini-2.0-flash
     temperature: 0.0
     max_tokens: 2048
     timeout_seconds: 60
@@ -23,6 +29,9 @@ roles:
 
   pr_review:
     model: gemini/gemini-2.5-flash
+    fallback_models:
+      - gemini/gemini-2.5-flash-lite
+      - gemini/gemini-2.0-flash
     temperature: 0.0
     max_tokens: 4096
     timeout_seconds: 90

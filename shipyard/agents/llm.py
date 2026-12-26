@@ -58,17 +58,41 @@ class LLMClient:
         )
 
         start = time.perf_counter()
-        response = litellm.completion(
-            model=cfg.model,
-            messages=[
-                {"role": "system", "content": enriched_system},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=cfg.temperature,
-            max_tokens=cfg.max_tokens,
-            timeout=cfg.timeout_seconds,
-            response_format={"type": "json_object"},
-        )
+        candidates = [cfg.model, *cfg.fallback_models]
+        response = None
+        used_model = cfg.model
+        last_exc: Exception | None = None
+        for model_name in candidates:
+            for attempt in range(2):
+                try:
+                    response = litellm.completion(
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": enriched_system},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=cfg.temperature,
+                        max_tokens=cfg.max_tokens,
+                        timeout=cfg.timeout_seconds,
+                        response_format={"type": "json_object"},
+                    )
+                    used_model = model_name
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    transient = any(
+                        tok in msg
+                        for tok in ("503", "unavailable", "overloaded", "rate limit", "429", "high demand")
+                    )
+                    if transient and attempt == 0:
+                        time.sleep(1.5)
+                        continue
+                    break
+            if response is not None:
+                break
+        if response is None:
+            raise last_exc or RuntimeError(f"All configured models failed for role '{role}'")
         latency_ms = (time.perf_counter() - start) * 1000.0
 
         content: str = response.choices[0].message.content or "{}"
@@ -82,7 +106,7 @@ class LLMClient:
 
         trace = TraceStep(
             node=role,
-            model=cfg.model,
+            model=used_model,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             total_tokens=total_tokens,

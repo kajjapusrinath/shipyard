@@ -19,6 +19,7 @@ class RoleModelConfig(BaseModel):
     """LLM configuration for a single agent role."""
 
     model: str
+    fallback_models: list[str] = Field(default_factory=list)
     temperature: float = 0.0
     max_tokens: int = 2048
     timeout_seconds: int = 60
