@@ -6,8 +6,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Ensure provider API keys (GEMINI_API_KEY, GROQ_API_KEY, etc.) in `.env` are
+# visible in `os.environ` for LiteLLM without overriding explicit shell env vars.
+load_dotenv(override=False)
 
 
 class RoleModelConfig(BaseModel):

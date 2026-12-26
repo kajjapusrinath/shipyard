@@ -14,6 +14,7 @@ from shipyard.models import DecisionOutcome, ExecutionRecord
 def test_dashboard_api_endpoints(tmp_path: Path) -> None:
     settings = Settings(
         github_webhook_secret="secret",
+        shipyard_default_repo="alice/demo",
         shipyard_db_path=str(tmp_path / "api.db"),
         shipyard_events_dir=str(tmp_path / "events"),
         shipyard_dry_run=True,
