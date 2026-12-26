@@ -1,0 +1,30 @@
+# Per-role LLM configuration (LiteLLM model identifiers).
+# Switch providers or models here without touching any Python code.
+# Examples:
+#   Gemini:    gemini/gemini-2.5-flash
+#   Groq:      groq/llama-3.3-70b-versatile
+#   OpenAI:    openai/gpt-4o-mini
+#   Anthropic: anthropic/claude-3-5-sonnet-20241022
+#   xAI:       xai/grok-2-latest
+
+roles:
+  supervisor:
+    model: gemini/gemini-2.5-flash
+    temperature: 0.0
+    max_tokens: 1024
+    timeout_seconds: 60
+
+  ci_triage:
+    model: gemini/gemini-2.5-flash
+    temperature: 0.0
+    max_tokens: 2048
+    timeout_seconds: 60
+    max_tool_calls: 8
+
+  pr_review:
+    model: gemini/gemini-2.5-flash
+    temperature: 0.0
+    max_tokens: 4096
+    timeout_seconds: 90
+    max_tool_calls: 6
+    max_diff_chars_per_call: 24000
