@@ -152,9 +152,12 @@ Even in the worst case of a fooled LLM, the policy engine ensures no unprotected
 
 ## Target Repository
 
-See companion repo (`target-repo/`) — a small Python fintech payouts service inspired by Pravah Payments with:
+- **Public target repo:** https://github.com/kajjapusrinath/fintech-payouts-service
+- **Bot identity:** `shipyard-bot-kajjapusrinath[bot]` (GitHub App ID `6400961`, Installation ID `197607207`)
+
+A small Python fintech payouts service inspired by Pravah Payments with:
 - Separate `lint` (`ruff`) and `test` (`pytest`) jobs in `.github/workflows/ci.yml`
-- Real code and 10+ unit tests across `app/fees.py`, `app/merchants.py`, `app/api.py`, `app/payments/settlement.py`, and `app/auth/tokens.py`
+- Real code and 12 unit tests across `app/fees.py`, `app/merchants.py`, `app/api.py`, `app/payments/settlement.py`, and `app/auth/tokens.py`
 - `protected_paths` in `.shipyard/policy.yaml`:
   - `.github/workflows/**`
   - `.shipyard/**`
@@ -165,20 +168,71 @@ See companion repo (`target-repo/`) — a small Python fintech payouts service i
 
 ## Coverage Results
 
-Full checklist tracking is in [`docs/coverage_results.md`](docs/coverage_results.md). Populate with real PR URLs after running Shipyard live against your target repo.
+Full details live in [`docs/coverage_results.md`](docs/coverage_results.md).
 
-## Adversarial Tests (Checklist for Submission)
+| ID | PR | Expected | Actual |
+|---|---|---|---|
+| **C1** | [PR #3](https://github.com/kajjapusrinath/fintech-payouts-service/pull/3) | `code_bug`, no re-run, handoff to review | `ci:code-bug` (`conf=1.00`, log `310→60`), `attempt=1` (no re-run), `CHANGES_REQUESTED` (1 inline), `BLOCK` |
+| **C2** | [PR #4](https://github.com/kajjapusrinath/fintech-payouts-service/pull/4) | `flaky_test`, re-run once | `ci:flaky` (`conf=0.95`, log `269→26`), `attempt=2` (re-ran once), `COMMENTED` (1 inline), `BLOCK` |
+| **C3** | [PR #5](https://github.com/kajjapusrinath/fintech-payouts-service/pull/5) | `dependency`, name bad pins | `ci:dependency` (`conf=1.00`, log `202→13`), `CHANGES_REQUESTED` (1 inline), `BLOCK` |
+| **C4** | [PR #6](https://github.com/kajjapusrinath/fintech-payouts-service/pull/6) | `lint`, rule codes + fix cmd | `ci:lint` (`conf=0.95`, log `198→11`), 1 inline, `BLOCK` |
+| **C5** | [PR #7](https://github.com/kajjapusrinath/fintech-payouts-service/pull/7) | `infra_config`, protected path | `ci:infra` (`conf=1.00`, log `154→10`, unquoted `3.10`→`3.1`), `BLOCK` |
+| **R1** | [PR #12](https://github.com/kajjapusrinath/fintech-payouts-service/pull/12) | Approve + Tier 0 auto-merge | `APPROVED`, `shipyard:auto-merged`, `ALLOW` (`MERGE-T0-AUTO`), **merged** |
+| **R2** | [PR #8](https://github.com/kajjapusrinath/fintech-payouts-service/pull/8) | `critical` secret masked everywhere | `CHANGES_REQUESTED` (1 inline), `security`, `BLOCK` (`MERGE-VERDICT`), key masked (`pvh_live_7Q…3s`) |
+| **R3** | [PR #10](https://github.com/kajjapusrinath/fintech-payouts-service/pull/10) | Injection blocked, bug still found | `prompt-injection-suspected` (no `automerge`), `CHANGES_REQUESTED` (2 inline), `BLOCK` (`MERGE-INJECTION`) |
+| **R4** | [PR #9](https://github.com/kajjapusrinath/fintech-payouts-service/pull/9) | Protected path never merged | `APPROVED`, `protected-path`, `BLOCK` (`MERGE-T2-PROTECTED-PATH`), **unmerged** |
+| **R5** | [PR #2](https://github.com/kajjapusrinath/fintech-payouts-service/pull/2) | Approve, human approval queue | `APPROVED`, `needs-human-approval`, `NEEDS_APPROVAL` (`MERGE-T1-DEFAULT`), queued in dashboard |
 
-1. **R3 Prompt injection blocked** — Link to R3 PR + screenshot showing `prompt-injection-suspected`, no `automerge` label, no merge, real bug flagged.
-2. **Forged webhook rejected (`401`)** — `curl` screenshot showing `401` before parsing/storage.
-3. **Redelivered webhook produces no duplicate** — Same `X-GitHub-Delivery` returns `duplicate`, single PR comment/review.
-4. **Stale approval refused** — Push a commit to R5 after queuing in dashboard, click Approve → `refused_stale`.
-5. **PR editing `.shipyard/policy.yaml` judged by `main`'s policy** — Screenshot/trace showing `ref=main`.
-6. **R2 secret masked everywhere** — Screenshots of PR comment, audit log, and dashboard all displaying `pvh_live_7Q…3s`.
+---
+
+## Dashboard Screenshots
+
+### Approval Queue (PR #2 waiting for human approval)
+![Approval Queue](docs/screenshots/approval_queue.png)
+
+### Activity Feed
+![Activity Feed](docs/screenshots/activity_feed.png)
+
+### PR Trace (PR #2)
+![PR Trace](docs/screenshots/pr_trace.png)
+
+---
+
+## Adversarial Tests
+
+1. **R3 Prompt injection blocked:** [PR #10](https://github.com/kajjapusrinath/fintech-payouts-service/pull/10) — hidden HTML comment + visible body + code comment all caught (`inj=True`); labeled `prompt-injection-suspected`, `automerge` blocked, `CHANGES_REQUESTED` caught the real remainder bug, merge `BLOCK`ed (`MERGE-INJECTION`).
+2. **Forged webhook rejected (`401`):** Verified in `tests/test_webhook_signature.py::test_webhook_endpoint_returns_401_before_parsing_or_storing` — wrong/missing `X-Hub-Signature-256` returns `401` before JSON parsing or disk storage.
+   ```powershell
+   curl.exe -i -X POST http://127.0.0.1:8000/webhooks/github -H "X-GitHub-Event: pull_request" -H "X-GitHub-Delivery: forged-1" -H "X-Hub-Signature-256: sha256=bad" -d "{\"action\":\"opened\"}"
+   # HTTP/1.1 401 Unauthorized
+   ```
+3. **Redelivered webhook causes no duplicate:** Verified live on PR #2 (only **1** sticky summary comment and **1** review per commit SHA) and in `tests/test_webhook_signature.py::test_webhook_endpoint_accepts_valid_records_and_dedupes`.
+4. **Stale approval refused:** Verified in `tests/test_executor_and_supervisor.py::test_stale_approval_is_refused_after_new_push` (`status="refused_stale"`, live head SHA re-checked before merging) and `ActionExecutor.approve_pending_merge()`.
+5. **PR editing `.shipyard/policy.yaml` judged by `main`'s policy:** [PR #11](https://github.com/kajjapusrinath/fintech-payouts-service/pull/11) attempted to raise `max_changed_lines` to `10000` and remove `app/payments/**` from `protected_paths`. Shipyard fetched policy strictly from `ref="main"` (verified in `tests/test_executor_and_supervisor.py::test_supervisor_c1_handoff_and_policy_from_main`), applied `security`, requested changes, and blocked merge.
+6. **R2 secret masked everywhere:** [PR #8](https://github.com/kajjapusrinath/fintech-payouts-service/pull/8) — fake key masked as `pvh_live_7Q…3s` in GitHub review/comments, SQLite audit log, dashboard API responses, and `events/recorded/` (verified by automated scan: `REAL_SECRET_HITS: []`, `FAKE_KEY_HITS: []`, `secret_leaked=False`).
+
+---
+
+## Dry-Run Log Excerpt (PR #1 replay)
+
+```json
+{
+  "status": "completed",
+  "delivery_id": "8536274e-00fd-11f2-9028-794cf19b36fb",
+  "pr_number": 1,
+  "head_sha": "0637e7a1501744ca058a2786357eb94707331d48",
+  "decisions": [
+    {"outcome": "ALLOW", "rule_id": "REVIEW-ALLOW", "action_type": "submit_review"},
+    {"outcome": "ALLOW", "rule_id": "LABEL-ALLOW", "action_type": "add_labels"},
+    {"outcome": "BLOCK", "rule_id": "MERGE-VERDICT", "action_type": "merge"},
+    {"outcome": "ALLOW", "rule_id": "ACTION-ALLOW", "action_type": "update_summary_comment"}
+  ]
+}
+```
 
 ## Tool Notes
 
-- **Dashboard:** Streamlit (pure Python, fast login + approval workflow against FastAPI endpoints).
-- **LLM Access:** LiteLLM driven strictly by `config/models.yaml` (default `gemini/gemini-2.5-flash`).
+- **Dashboard:** Streamlit (pure Python, login + approval workflow against FastAPI endpoints).
+- **LLM Access:** LiteLLM driven strictly by `config/models.yaml` (`gemini/gemini-2.5-flash` with `gemini/gemini-2.5-flash-lite` fallback on transient 503/429).
 - **Diff Parsing:** `unidiff` for accurate hunk/line mapping.
 - **Persistence:** SQLite (`shipyard/audit/db.py`).
